@@ -19,53 +19,50 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
+*/
 
-#define _DEFAULT_SOURCE
+#pragma once
 
+#include "GameState.h"
+#include "Game.h"
 #include "Engine.h"
-#include <stdlib.h>
-#include <memory.h>
-#include <sys/time.h>
-#include <string>
-#include <vector>
-#include <cmath>
-#include <random>
-#include <ctime>
-#include <ctime>
-#include <cstdarg>
-#include <cstdio>
 
-#include "car.h"
+class GameOverState : public IGameState {
+public:
+    GameOverState(Game* game) : _game(game) {}
 
-size_t buf_size = SCREEN_HEIGHT * SCREEN_WIDTH * sizeof(uint32_t);
-car *car_main;
-int init_x = 440, init_y = 540;
+    void on_act(float dt) override {}
 
+    void on_draw() override {
+        int cx = SCREEN_WIDTH / 2;
+        int cy = SCREEN_HEIGHT / 2;
 
-// initialize game data in this function
-void initialize()
-{
-    car_main = new car(init_x, init_y);
-}
+        draw_text(cx - 100, cy - 40, "GAME OVER", 0xFF0000);
+        draw_text(cx - 75, cy + 20, "Press SPACE", 0xAAAAAA);
+    }
 
-// this function is called to update game data,
-// dt - time elapsed since the previous update (in seconds)
-void act(float dt)
-{
-    car_main->act(dt);
-}
+    void on_input() override {
+        if (is_key_just_pressed(VK_SPACE)) {
+            _game->init();
+            _game->set_state(STATE_PLAYING);
+        }
+    }
 
-// fill buffer in this function
-// uint32_t buffer[SCREEN_WIDTH][SCREEN_HEIGHT] - is an array of 32-bit colors (8 bits per R, G, B)
-void draw()
-{
-    car_main->draw();
-}
+    void on_enter() override {}
+    void on_exit() override {}
 
-// free game data in this function
-void finalize()
-{
-    delete(car_main);
-}
+private:
+    void draw_text(int x, int y, const char* text, uint32_t color) {
+        int len = 0;
+        while (text[len]) len++;
+        int start_x = x - (len * 4);
+        for (int i = 0; i < len; i++) {
+            buffer[start_x + i * 8][y] = color;
+            buffer[start_x + i * 8][y + 1] = color;
+            buffer[start_x + i * 8][y + 2] = color;
+            buffer[start_x + i * 8][y + 3] = color;
+        }
+    }
 
+    Game* _game;
+};

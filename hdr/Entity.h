@@ -19,7 +19,8 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
+*/
+
 #pragma once
 
 #include <cstdint>
@@ -29,15 +30,13 @@
 #include <memory>
 #include <stdexcept>
 
-
 class EntityManager;
 
 enum class EntityFlag : uint8_t {
-    Dead   = 1,
+    Dead = 1,
     Active = 2,
     Static = 4
 };
-
 
 inline EntityFlag operator|(EntityFlag a, EntityFlag b) {
     return static_cast<EntityFlag>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
@@ -47,39 +46,40 @@ inline EntityFlag operator&(EntityFlag a, EntityFlag b) {
     return static_cast<EntityFlag>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
 }
 
-inline EntityFlag operator|=(EntityFlag a, EntityFlag b) {
-    return static_cast<EntityFlag>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
+inline EntityFlag& operator|=(EntityFlag& a, EntityFlag b) {
+    a = static_cast<EntityFlag>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
+    return a;
 }
 
-inline EntityFlag operator&=(EntityFlag a, EntityFlag b) {
-    return static_cast<EntityFlag>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
+inline EntityFlag& operator&=(EntityFlag& a, EntityFlag b) {
+    a = static_cast<EntityFlag>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
+    return a;
 }
-
 
 class Entity {
 public:
-    static Entity invalid() {return Entity(UINT32_MAX, nullptr);}
+    static Entity invalid() { return Entity(UINT32_MAX, nullptr); }
 
     Entity() : _id(0) {}
-    Entity(uint32_t id, EntityManager* mgr) : _id(id), _mgr(_mgr) {}
+    Entity(uint32_t id, EntityManager* mgr) : _id(id), _mgr(mgr) {}
+
+    bool valid() const { return _id != UINT32_MAX; }
+    bool operator==(const Entity& other) const { return _id == other._id; }
+    bool operator!=(const Entity& other) const { return _id != other._id; }
+    uint32_t id() const { return _id; }
+
+    EntityManager* manager() const { return _mgr; }
+
+    // Copyable (needed for events)
     Entity(const Entity& other) : _id(other._id), _mgr(other._mgr) {}
-    
-    bool valid() const {return _id != UINT32_MAX;}
-    bool operator==(const Entity& other) const {return _id == other._id;}
-    bool operator!=(const Entity& other) const {return _id != other._id;}
-    uint32_t id() const {return _id;}
-
-    EntityManager* manager() const {return _mgr;}
-
     Entity& operator=(const Entity& other) {
         if (this != &other) {
-            _id =other._id;
+            _id = other._id;
             _mgr = other._mgr;
         }
         return *this;
     }
 
-    
     template<typename T>
     bool has_component() const {
         if (!_mgr) return false;
@@ -105,7 +105,7 @@ public:
     }
 
     template<typename T>
-    const T* get_component() const {
+    const T* get_component_ptr() const {
         if (!_mgr) return nullptr;
         return _mgr->template get_component_ptr<T>(_id);
     }
@@ -117,16 +117,16 @@ public:
     }
 
     template<typename T>
-    void remove_component(T comp) {
+    void remove_component() {
         if (!_mgr) return;
         _mgr->template remove_component<T>(_id);
     }
 
-    void set_flag(EntityFlag flag) {_flags |= static_cast<uint8_t>(flag);}
-    void clear_flag(EntityFlag flag) {_flags &= ~static_cast<uint8_t>(flag);}
-    bool has_flag(EntityFlag flag) const {return (_flags & static_cast<uint8_t>(flag)) != 0;}
+    void set_flag(EntityFlag flag) { _flags |= static_cast<uint8_t>(flag); }
+    void clear_flag(EntityFlag flag) { _flags &= ~static_cast<uint8_t>(flag); }
+    bool has_flag(EntityFlag flag) const { return (_flags & static_cast<uint8_t>(flag)) != 0; }
 
-    void set_data_key(const char* key, uint32_t value) {_data[key] = value;}
+    void set_data_key(const char* key, uint32_t value) { _data[key] = value; }
     uint32_t get_data_key(const char* key) const {
         auto it = _data.find(key);
         return it != _data.end() ? it->second : 0;

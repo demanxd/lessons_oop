@@ -22,6 +22,7 @@
 */
 
 #include "Engine.h"
+#include "Game.h"
 #include <X11/X.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -30,7 +31,6 @@
 #include <unistd.h>
 #include <cstring>
 #include <cstdlib>
-#include <cstdio>
 #include "Logger.h"
 
 
@@ -48,10 +48,20 @@ static int cursor_y = 0;
 static bool quited = false;
 static XImage* ximg = nullptr;
 
-static struct timeval tv_ref;
+static Game* _current_game = nullptr;
 
 static bool _key_states[256] = { false };
 static bool _mouse_button_states[2] = { false };
+
+void set_current_game(Game* game) {
+    _current_game = game;
+}
+
+Game* get_current_game() {
+    return _current_game;
+}
+
+static struct timeval tv_ref;
 
 bool is_window_active()
 {
@@ -103,6 +113,7 @@ bool is_key_just_pressed(int button_vk_code)
 {
   bool current = is_key_pressed(button_vk_code);
   bool prev = _key_states[button_vk_code];
+  _key_states[button_vk_code] = current;
   return current && !prev;
 }
 
@@ -110,13 +121,8 @@ bool is_key_just_released(int button_vk_code)
 {
   bool current = is_key_pressed(button_vk_code);
   bool prev = _key_states[button_vk_code];
+  _key_states[button_vk_code] = current;
   return !current && prev;
-}
-
-void update_key_states()
-{
-  for (int i = 0; i < 256; i++)
-    _key_states[i] = is_key_pressed(i);
 }
 
 bool is_mouse_button_pressed(int mouse_button_index)
@@ -147,10 +153,7 @@ bool is_mouse_button_just_pressed(int mouse_button_index)
 {
   bool current = is_mouse_button_pressed(mouse_button_index);
   bool prev = _mouse_button_states[mouse_button_index];
-
-  if (current && !prev)
-    Logger::instance().log(LogLevel::INFO, "ENGINE", "button %d was just pressed, current = %d, prev = %d,  current && !prev = %d", mouse_button_index, current, prev, current && !prev);
-
+  _mouse_button_states[mouse_button_index] = current;
   return current && !prev;
 }
 
@@ -158,17 +161,8 @@ bool is_mouse_button_just_released(int mouse_button_index)
 {
   bool current = is_mouse_button_pressed(mouse_button_index);
   bool prev = _mouse_button_states[mouse_button_index];
-
-  if (!current && prev)
-    Logger::instance().log(LogLevel::INFO, "ENGINE", "button %d was just released, current = %d, prev = %d, !current && prev = %d", mouse_button_index, current, prev, !current && prev);
-
+  _mouse_button_states[mouse_button_index] = current;
   return !current && prev;
-}
-
-void update_mouse_states()
-{
-  _mouse_button_states[0] = is_mouse_button_pressed(0);
-  _mouse_button_states[1] = is_mouse_button_pressed(1);
 }
 
 int get_cursor_x()
@@ -309,7 +303,7 @@ static void x11_cleanup()
 {
   if (display) {
     if (ximg) {
-      XDestroyImage(ximg);
+      // buffer is a global array — do NOT free it via XDestroyImage
       ximg = nullptr;
     }
     if (window) {
@@ -338,7 +332,9 @@ int main(int, char**)
 {
   x11_init();
 
-  initialize();
+  Game* game = new Game;
+  set_current_game(game);
+  game->init();
 
   float dt = 0.0f;
   XEvent ev;
@@ -397,21 +393,17 @@ int main(int, char**)
       if (dt > 0.1f)
         dt = 0.1f;
 
-      act(dt);
-
-      update_key_states();
-      update_mouse_states();
-
-      if (!quited) {
-        draw();
-        x11_render();
-      }
+      Logger::instance().log(LogLevel::DEBUG, "ENGINE", "loop: dt=%.3f\n", dt);
+      game->state_act(dt);
+      game->state_input();
+      game->state_draw();
+      x11_render();
     }
 
     usleep(1000); // 1ms sleep to reduce CPU usage
   }
 
-  finalize();
+  delete game;
   x11_cleanup();
 
   return 0;

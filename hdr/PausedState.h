@@ -19,65 +19,50 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
+*/
+
 #pragma once
 
-#include "Vec2.h"
-#include "ObjectPool.h"
-#include <cstdint>
+#include "GameState.h"
+#include "Game.h"
+#include "Engine.h"
 
+class PausedState : public IGameState {
+public:
+    PausedState(Game* game) : _game(game) {}
 
-struct Position {
-    float x = 0, y = 0;
-}
+    void on_act(float dt) override {}
 
+    void on_draw() override {
+        int cx = SCREEN_WIDTH / 2;
+        int cy = SCREEN_HEIGHT / 2;
 
-struct Velocity {
-    float dx = 0, dy = 0;
-};
+        _game->draw();
 
+        draw_text(cx - 50, cy, "PAUSED", 0xCCCCCC);
+    }
 
-struct Sprite {
-    uint32_t color = 0;
-}
+    void on_input() override {
+        if (is_key_just_pressed(VK_ESCAPE)) {
+            _game->set_state(STATE_PLAYING);
+        }
+    }
 
+    void on_enter() override {}
+    void on_exit() override {}
 
-struct LifeIcon {
-    int icon_index = 0;
-}
+private:
+    void draw_text(int x, int y, const char* text, uint32_t color) {
+        int len = 0;
+        while (text[len]) len++;
+        int start_x = x - (len * 4);
+        for (int i = 0; i < len; i++) {
+            buffer[start_x + i * 8][y] = color;
+            buffer[start_x + i * 8][y + 1] = color;
+            buffer[start_x + i * 8][y + 2] = color;
+            buffer[start_x + i * 8][y + 3] = color;
+        }
+    }
 
-
-struct Collider {
-    uint16_t layer = 0;
-    uint16_t mask  = 0;
-}
-
-
-struct InputComponent {
-    bool enable = false;
-    float speed = 0;
-}
-
-
-struct Size {
-    float x = 0, y = 0;
-}
-
-
-struct ProjectileData : Poolable {
-    bool active = false;
-    ProjectileData* pool_obj = nullptr;
-    ProjectileData() = default;
-    explicit ProjectileData(bool a) : active(a) {}
-    void reset() override { active = false; }
-};
-
-
-struct AsteroidData : Poolable {
-    int type = 0;
-    int split_count = 0;
-    AsteroidData* pool_obj = nullptr;
-    AsteroidData() = default;
-    AsteroidData(int t, int sc) : type(t), split_count(sc) {};
-    void reset() override { type = 0; split_count = 0; }
+    Game* _game;
 };

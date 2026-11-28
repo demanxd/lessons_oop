@@ -23,37 +23,51 @@
 
 #pragma once
 
-#include <cstdint>
+#include "EntityFactory.h"
+#include "GameState.h"
 
-template <typename T>
-struct Vec2
-{
-public:
-    Vec2() : x(0), y(0) {}
-    Vec2(T x, T y) : x(x), y(y) {}
-    Vec2(const Vec2& v) : x(v.x), y(v.y) {}
-    ~Vec2() {}
-
-    T get_x() const {return x;}
-    T get_y() const {return y;}
-    
-    void set_x(T x) {this->x = x};
-    void set_y(T y) {this->y = y};
-
-    Vec2& operator=(const Vect2& v) { x = v.x; y = v.y; return *this; }
-    bool operator==(const Vect2& v) const { return (x == v.x && y == v.y); }
-    bool operator!=(const Vect2& v) const { return !(*this == v);}
-
-    Vec2 operator+(const Vec2& v) const {return Vec2(x + v.x, y + v.y); }
-    Vec2 operator+(const Vec2& v) const {return Vec2(x - v.x, y - v.y); }
-    Vec2 operator*(const T& s) const {return Vec2(x * s, y * s); }
-
-    Vec2& operator+=(const Vec2& v) const {x += v.x, y += v.y; return *this; }
-
-    T x, y;
+enum GameState {
+    STATE_MENU,
+    STATE_PLAYING,
+    STATE_PAUSED,
+    STATE_GAME_OVER
 };
 
+class Game {
+public:
+    Game();
+    ~Game();
 
-using Point2D  = Vec2 <uint32_t>;
-using Point2DF = Vec2 <float>;
-using Point2DI = Vec2 <int32_t>;
+    void init();
+    void act(float dt);
+    void draw();
+    void finalize();
+    void reset();
+    void state_act(float dt);
+    void state_input();
+    void state_draw();
+
+    GameState get_state() const { return _state; }
+    void set_state(GameState state);
+
+    int get_life_count() const { return _life_count; }
+    void set_life_count(int count) { _life_count = count; }
+
+    void damage_life();
+    bool is_game_over() const { return _life_count < 1; }
+
+    static const int INITIAL_LIFE_COUNT = 3;
+    static const int ASTEROID1_COUNT = 3;
+    static const int ASTEROID2_COUNT = 6;
+    static const int ASTEROID3_COUNT = 8;
+
+    EntityFactory& get_factory() { return _factory; }
+
+private:
+    void _switch_state(GameState state);
+
+    GameState _state;
+    IGameState* _current_state;
+    int _life_count;
+    EntityFactory _factory;
+};
